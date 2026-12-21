@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JSEcommerce — Multi-Rail Checkout, Pi Mainnet &amp; Plans</title>
+  <script src="https://sdk.minepi.com/pi-sdk.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      padding: 28px 16px;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f1f5f9;
+      color: #0f172a;
+    }
+    .js-wrapper {
+      max-width: 960px;
+      margin: 0 auto;
+    }
+    .js-header {
+      text-align: center;
+      margin-bottom: 20px;
+    }
+    .js-header h1 {
+      margin: 0 0 6px 0;
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+    .js-header p {
+      margin: 0;
+      font-size: 13px;
+      color: #475569;
+    }
+    .js-tabs {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+    }
+    .js-tab-btn {
+      padding: 10px 18px;
+      border-radius: 8px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #0f172a;
+      font-weight: 600;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .js-tab-btn.active {
+      background: #0f172a;
+      color: #ffffff;
+      border-color: #0f172a;
+    }
+    .js-panel {
+      display: none;
+    }
+    .js-panel.active {
+      display: block;
+    }
+
+    /* Checkout Card */
+    .js-store-widget {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 24px;
+      max-width: 520px;
+      margin: 0 auto;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
+    }
+    .js-product-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      padding-bottom: 16px;
+      margin-bottom: 16px;
+      border-bottom: 1px solid #e2e8f0;
+    }
+    .js-product-title {
+      font-size: 18px;
+      font-weight: 700;
+    }
+    .js-product-meta {
+      font-size: 12px;
+      color: #64748b;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      margin-top: 4px;
+    }
+    .js-product-price {
+      font-size: 20px;
+      font-weight: 800;
+      color: #10b981;
+      white-space: nowrap;
+    }
+    .js-grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .js-form-group {
+      margin-bottom: 14px;
+    }
+    .js-form-group label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: #475569;
+      margin-bottom: 5px;
+    }
+    .js-form-group select,
+    .js-form-group input {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 14px;
+      background: #ffffff;
+      color: #0f172a;
+    }
+    .js-result-box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 14px;
+      font-size: 13px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: #1e293b;
+    }
+    .js-pi-box {
+      display: none;
+      background: #fffbeb;
+      border: 1px solid #f59e0b;
+      border-radius: 10px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+    .js-pi-box.visible {
+      display: block;
+    }
+    .js-pi-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    .js-badge-mainnet {
+      background: #fef3c7;
+      color: #92400e;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+    .js-btn-row {
+      display: flex;
+      gap: 8px;
+    }
+    .js-btn-amber {
+      flex: 1;
+      background: #d97706;
+      color: #ffffff;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .js-checkout-btn {
+      background: #0f172a;
+      color: #ffffff;
+      width: 100%;
+      padding: 14px;
+      border: none;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 15px;
+      cursor: pointer;
+    }
+    .js-checkout-btn:hover {
+      background: #1e293b;
+    }
+    .js-checkout-btn:disabled,
+    .js-btn-amber:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+    .js-status-bar {
+      margin-top: 12px;
+      font-size: 12px;
+      color: #334155;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+
+    /* Subscription Plans */
+    .js-pricing-container {
+      display: flex;
+      gap: 20px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+    .js-price-card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 28px;
+      width: 340px;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .js-price-card.pro {
+      border-color: #0f172a;
+      background: #0f172a;
+      color: #ffffff;
+    }
+    .js-price-title {
+      font-size: 20px;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+    .js-price-amount {
+      font-size: 32px;
+      font-weight: 800;
+      margin-bottom: 16px;
+    }
+    .js-price-period {
+      font-size: 14px;
+      font-weight: 400;
+      color: #64748b;
+    }
+    .js-price-card.pro .js-price-period {
+      color: #94a3b8;
+    }
+    .js-price-features {
+      list-style: none;
+      padding: 0;
+      margin: 0 0 24px 0;
+      font-size: 14px;
+    }
+    .js-price-features li {
+      margin-bottom: 10px;
+    }
+    .js-price-card.pro .js-price-features {
+      color: #cbd5e1;
+    }
+    .js-plan-btn {
+      background: #0f172a;
+      color: #ffffff;
+      padding: 12px 16px;
+      border: none;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 14px;
+      cursor: pointer;
+      width: 100%;
+    }
+    .js-price-card.pro .js-plan-btn {
+      background: #10b981;
+      color: #ffffff;
+    }
+  </style>
+</head>
+<body>
+  <div class="js-wrapper">
+    <div class="js-header">
+      <h1>JSEcommerce Storefront &amp; Multi-Rail Checkout</h1>
+      <p>Pi Network Mainnet &middot; UPI &middot; Stripe &middot; Web3 Crypto &middot; Live Shipping</p>
+    </div>
+
+    <div class="js-tabs">
+      <button type="button" class="js-tab-btn active" onclick="switchTab('checkout', this)">
+        Product Checkout &amp; Shipping
+      </button>
+      <button type="button" class="js-tab-btn" onclick="switchTab('plans', this)">
+        Subscription Plans (Free vs. Pro)
+      </button>
+    </div>
+
+    <!-- Panel 1: Multi-Rail Checkout -->
+    <section id="panel-checkout" class="js-panel active">
+      <div class="js-store-widget">
+        <div class="js-product-header">
+          <div>
+            <div class="js-product-title">Next.js 16 Multi-Tenant SaaS Starter</div>
+            <div class="js-product-meta" id="js-order-meta">Store: js-hardware-store</div>
+          </div>
+          <div class="js-product-price">$99.00</div>
+        </div>
+
+        <div class="js-grid-2">
+          <div class="js-form-group">
+            <label for="js-country">Destination Country</label>
+            <select id="js-country" onchange="calculateShipping()">
+              <option value="US">United States (US)</option>
+              <option value="IN">India (IN)</option>
+              <option value="GB">United Kingdom (GB)</option>
+              <option value="AE">United Arab Emirates (AE)</option>
+            </select>
+          </div>
+          <div class="js-form-group">
+            <label for="js-postal">Postal / ZIP Code</label>
+            <input
+              type="text"
+              id="js-postal"
+              value="10001"
+              placeholder="Enter postal code"
+              onchange="calculateShipping()"
+            />
+          </div>
+        </div>
+
+        <div class="js-result-box" id="js-shipping-summary">
+          Calculating shipping rates...
+        </div>
+
+        <div class="js-form-group">
+          <label for="js-rail">Payment Rail</label>
+          <select id="js-rail" onchange="handleRailChange()">
+            <option value="PI_MAINNET">Pi Network Mainnet (Pi Browser Wallet)</option>
+            <option value="UPI">UPI Intent / GPay / PhonePe</option>
+            <option value="STRIPE">Stripe Card / Apple Pay</option>
+            <option value="CRYPTO">Web3 Crypto Wallet (ETH / USDC)</option>
+          </select>
+        </div>
+
+        <!-- Pi Network Mainnet Controls -->
+        <div id="js-pi-panel" class="js-pi-box visible">
+          <div class="js-pi-header">
+            <strong style="font-size:13px;">Pi Network Mainnet (U2A)</strong>
+            <span class="js-badge-mainnet">Mainnet Live</span>
+          </div>
+          <div class="js-form-group" style="margin-bottom:10px;">
+            <label for="js-pi-amount">Amount in PI</label>
+            <input type="number" id="js-pi-amount" value="1.50" step="0.01" min="0.01" />
+          </div>
+          <div class="js-btn-row">
+            <button type="button" id="js-pi-connect" class="js-btn-amber" onclick="connectPiMainnet()">
+              1. Sign in with Pi
+            </button>
+          </div>
+        </div>
+
+        <button type="button" id="js-pay-submit" class="js-checkout-btn" onclick="executeCheckout()">
+          Pay with Pi Mainnet
+        </button>
+
+        <div class="js-status-bar" id="js-status">
+          Ready. Open inside Pi Browser for Pi Mainnet payments, or select UPI / Stripe / Crypto.
+        </div>
+      </div>
+    </section>
+
+    <!-- Panel 2: SaaS Subscription Plans -->
+    <section id="panel-plans" class="js-panel">
+      <div class="js-pricing-container">
+        <div class="js-price-card">
+          <div>
+            <div class="js-price-title">Starter Free</div>
+            <div class="js-price-amount">$0 <span class="js-price-period">/mo</span></div>
+            <ul class="js-price-features">
+              <li>&#10003; 1 Storefront Subdomain</li>
+              <li>&#10003; Up to 50 Products</li>
+              <li>&#10003; Basic UPI &amp; Stripe Checkout</li>
+              <li>&#10003; Community Support</li>
+            </ul>
+          </div>
+          <button type="button" class="js-plan-btn" onclick="selectPlan('FREE')">
+            Get Started Free
+          </button>
+        </div>
+
+        <div class="js-price-card pro">
+          <div>
+            <div class="js-price-title">JS Pro Scale</div>
+            <div class="js-price-amount">$49 <span class="js-price-period">/mo</span></div>
+            <ul class="js-price-features">
+              <li>&#10003; Custom Domain Mapping (.com / .local)</li>
+              <li>&#10003; Unlimited Products &amp; pgvector Search</li>
+              <li>&#10003; Pi Mainnet, Stripe, UPI &amp; Web3 Crypto</li>
+              <li>&#10003; Live Carrier Rates (Shippo / Shiprocket)</li>
+              <li>&#10003; Developer Hub &amp; Custom JS Plugins</li>
+            </ul>
+          </div>
+          <button type="button" class="js-plan-btn" onclick="selectPlan('PRO')">
+            Upgrade to Pro
+          </button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const API_BASE_URL = 'http://localhost:4000';
+    const STORE_ID = 'js-hardware-store';
+    const ORDER_ID = 'ord_' + Date.now();
+    let piUser = null;
+
+    document.getElementById('js-order-meta').textContent =
+      'Store: ' + STORE_ID + ' · Order: ' + ORDER_ID;
+
+    function setStatus(msg) {
+      document.getElementById('js-status').textContent = msg;
+    }
+
+    function switchTab(tabName, btn) {
+      document.querySelectorAll('.js-panel').forEach(function (el) {
+        el.classList.remove('active');
+      });
+      document.querySelectorAll('.js-tab-btn').forEach(function (el) {
+        el.classList.remove('active');
+      });
+      document.getElementById('panel-' + tabName).classList.add('active');
+      if (btn) btn.classList.add('active');
+    }
+
+    function handleRailChange() {
+      const rail = document.getElementById('js-rail').value;
+      const piPanel = document.getElementById('js-pi-panel');
+      const submitBtn = document.getElementById('js-pay-submit');
+
+      if (rail === 'PI_MAINNET') {
+        piPanel.classList.add('visible');
+        submitBtn.textContent = 'Pay with Pi Mainnet';
+      } else {
+        piPanel.classList.remove('visible');
+        submitBtn.textContent = 'Proceed to ' + rail + ' Checkout';
+      }
+    }
+
+    async function calculateShipping() {
+      const destinationCountry = document.getElementById('js-country').value;
+      const postalCode = document.getElementById('js-postal').value.trim() || '10001';
+      const summaryEl = document.getElementById('js-shipping-summary');
+      summaryEl.textContent = 'Fetching live carrier rates...';
+
+      try {
+        const res = await fetch(API_BASE_URL + '/shipping/rates', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            storeId: STORE_ID,
+            destinationCountry: destinationCountry,
+            postalCode: postalCode,
+            weightKg: 0.5,
+          }),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          const firstRate = data.rates && data.rates[0];
+          if (firstRate) {
+            summaryEl.textContent =
+              data.carrier + ': ' + firstRate.service + ' — ' + firstRate.cost + ' ' + firstRate.currency;
+            return;
+          }
+        }
+      } catch (e) {
+        // Fallback rate if API Gateway is offline
+      }
+
+      const fallbacks = {
+        IN: 'Shiprocket Surface Standard (3-5 Days) — ₹60.00 INR',
+        GB: 'Royal Mail Tracked 48 (2-4 Days) — £4.50 GBP',
+        AE: 'Emirates Post Express (2-4 Days) — AED 25.00',
+        US: 'Shippo / FedEx Ground (3-5 Days) — $8.50 USD',
+      };
+      summaryEl.textContent = fallbacks[destinationCountry] || fallbacks.US;
+    }
+
+    async function postApi(path, body) {
+      const res = await fetch(API_BASE_URL + path, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Store-Id': STORE_ID,
+        },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) {
+        const errText = await res.text();
+        throw new Error(errText || 'API error ' + res.status);
+      }
+      return res.json();
+    }
+
+    async function connectPiMainnet() {
+      if (!window.Pi) {
+        setStatus('window.Pi not detected. Open this page inside the Pi Browser for Mainnet auth.');
+        return;
+      }
+
+      const connectBtn = document.getElementById('js-pi-connect');
+      connectBtn.disabled = true;
+      setStatus('Initializing Pi Mainnet SDK...');
+
+      try {
+        window.Pi.init({ version: '2.0', sandbox: false });
+        const auth = await window.Pi.authenticate(['username', 'payments'], function (incomplete) {
+          postApi('/pi/payments/incomplete', {
+            paymentId: incomplete.identifier,
+            txid: incomplete.transaction && incomplete.transaction.txid,
+          }).catch(function () {});
+        });
+
+        await postApi('/pi/auth/verify', { accessToken: auth.accessToken });
+        piUser = auth.user;
+        connectBtn.textContent = 'Connected: @' + auth.user.username;
+        setStatus('Authenticated on Pi Mainnet as @' + auth.user.username);
+      } catch (err) {
+        connectBtn.disabled = false;
+        setStatus(err && err.message ? err.message : 'Pi Mainnet authentication failed.');
+      }
+    }
+
+    async function executeCheckout() {
+      const rail = document.getElementById('js-rail').value;
+
+      if (rail !== 'PI_MAINNET') {
+        setStatus('Initialized ' + rail + ' checkout for order ' + ORDER_ID + ' ($99.00).');
+        return;
+      }
+
+      if (!window.Pi) {
+        setStatus('Pi Browser is required to sign Pi Network Mainnet transactions.');
+        return;
+      }
+
+      const amountPi = Number(document.getElementById('js-pi-amount').value);
+      if (!Number.isFinite(amountPi) || amountPi <= 0) {
+        setStatus('Enter a valid PI amount.');
+        return;
+      }
+
+      const submitBtn = document.getElementById('js-pay-submit');
+      submitBtn.disabled = true;
+      setStatus('Creating Pi Mainnet payment for ' + amountPi + ' PI...');
+
+      try {
+        window.Pi.init({ version: '2.0', sandbox: false });
+        window.Pi.createPayment(
+          {
+            amount: amountPi,
+            memo: 'Order ' + ORDER_ID,
+            metadata: {
+              storeId: STORE_ID,
+              orderId: ORDER_ID,
+              piUserUid: piUser ? piUser.uid : undefined,
+              piUsername: piUser ? piUser.username : undefined,
+              network: 'mainnet',
+            },
+          },
+          {
+            onReadyForServerApproval: async function (paymentId) {
+              setStatus('Approving payment ' + paymentId + ' on server...');
+              await postApi('/pi/payments/approve', {
+                paymentId: paymentId,
+                storeId: STORE_ID,
+                orderId: ORDER_ID,
+                amountPi: amountPi,
+                memo: 'Order ' + ORDER_ID,
+              });
+              setStatus('Server approved. Confirm in your Pi Wallet...');
+            },
+            onReadyForServerCompletion: async function (paymentId, txid) {
+              setStatus('Completing Mainnet transaction ' + txid.slice(0, 12) + '...');
+              await postApi('/pi/payments/complete', {
+                paymentId: paymentId,
+                txid: txid,
+                storeId: STORE_ID,
+                orderId: ORDER_ID,
+              });
+              setStatus('Pi Mainnet payment confirmed! TXID: ' + txid);
+            },
+            onCancel: function () {
+              submitBtn.disabled = false;
+              setStatus('Pi payment cancelled.');
+            },
+            onError: function (err) {
+              submitBtn.disabled = false;
+              setStatus(err && err.message ? err.message : 'Pi payment error.');
+            },
+          }
+        );
+      } catch (err) {
+        submitBtn.disabled = false;
+        setStatus(err && err.message ? err.message : 'Failed to initiate Pi payment.');
+      }
+    }
+
+    function selectPlan(planId) {
+      setStatus('Selected SaaS tier: ' + planId + '.');
+      switchTab('checkout', document.querySelector('.js-tab-btn'));
+    }
+
+    calculateShipping();
+  </script>
+</body>
+</html>

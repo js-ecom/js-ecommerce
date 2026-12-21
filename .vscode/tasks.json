@@ -1,0 +1,36 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Turbo: Dev All",
+      "type": "shell",
+      "command": "pnpm dev",
+      "isBackground": true,
+      "problemMatcher": []
+    },
+    {
+      "label": "Turbo: Build All",
+      "type": "shell",
+      "command": "pnpm build",
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      }
+    },
+    {
+      "label": "Turbo: Lint & Typecheck",
+      "type": "shell",
+      "command": "pnpm lint && pnpm turbo run typecheck"
+    },
+    {
+      "label": "DB: Generate & Push Schema",
+      "type": "shell",
+      "command": "pnpm db:generate && pnpm db:push"
+    },
+    {
+      "label": "Docker: Start Services",
+      "type": "shell",
+      "command": "docker compose up -d"
+    }
+  ]
+}

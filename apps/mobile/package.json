@@ -1,0 +1,11 @@
+{
+  "name": "@jsecommerce/mobile",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "@react-native-community/netinfo": "12.0.1",
+    "expo-sqlite": "~58.0.18",
+    "react": "19.3.1",
+    "react-native": "0.88.2"
+  }
+}

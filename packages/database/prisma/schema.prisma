@@ -1,0 +1,244 @@
+// use prisma-8
+
+model User {
+  id            String           @id @onCreate(uuid())
+  email         String?          @unique
+  phone         String?          @unique
+  walletAddress String?          @unique
+  name          String?
+  role          String           @default("CUSTOMER")
+  createdAt     DateTime         @onCreate(now())
+  updatedAt     DateTime         @onCreate(now()) @onUpdate(now())
+
+  authenticators Authenticator[]
+  oauthAccounts  OAuthAccount[]
+  orders         Order[]
+  businesses     BusinessEntity[]
+}
+
+model Authenticator {
+  credentialID         String  @id
+  userId               String
+  credentialPublicKey  Bytes
+  counter              BigInt
+  credentialDeviceType String
+  credentialBackedUp   Boolean
+  transports           String?
+  user                 User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model OAuthAccount {
+  id                String @id @onCreate(uuid())
+  userId            String
+  user              User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider          String
+  providerAccountId String
+
+  @@unique([provider, providerAccountId])
+}
+
+model BusinessEntity {
+  id                 String   @id @onCreate(uuid())
+  ownerId            String
+  owner              User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  legalName          String
+  registrationNumber String
+  taxId              String?
+  countryCode        String
+  businessType       String
+  kybStatus          String   @default("UNVERIFIED")
+  kycStatus          String   @default("UNVERIFIED")
+  documentsJson      Json?
+  createdAt          DateTime @onCreate(now())
+  updatedAt          DateTime @onCreate(now()) @onUpdate(now())
+  stores             Store[]
+}
+
+model Store {
+  id                  String               @id @onCreate(uuid())
+  businessId          String
+  business            BusinessEntity       @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  name                String
+  slug                String               @unique
+  customDomain        String?              @unique
+  localDbUrl          String?              @unique
+  defaultCurrency     String               @default("USD")
+  supportedCurrencies String[]             @default(["USD", "INR", "EUR"])
+  cryptoEnabled       Boolean              @default(true)
+  upiEnabled          Boolean              @default(true)
+  googleAnalyticsId   String?
+  googleMapsApiKey    String?
+  seoDefaults         Json?
+  plan                String               @default("FREE")
+  stripeCustomerId    String?              @unique
+  subscriptionId      String?
+  createdAt           DateTime             @onCreate(now())
+  updatedAt           DateTime             @onCreate(now()) @onUpdate(now())
+
+  pages               StorePage[]
+  forms               FormDefinition[]
+  products            Product[]
+  extensions          InstalledExtension[]
+  orders              Order[]
+}
+
+model StorePage {
+  id          String   @id @onCreate(uuid())
+  storeId     String
+  store       Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  title       String
+  path        String
+  layoutJson  Json
+  seoMeta     Json?
+  isPublished Boolean  @default(true)
+  createdAt   DateTime @onCreate(now())
+  updatedAt   DateTime @onCreate(now()) @onUpdate(now())
+
+  @@unique([storeId, path])
+}
+
+model FormDefinition {
+  id          String           @id @onCreate(uuid())
+  storeId     String
+  store       Store            @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  name        String
+  slug        String
+  schemaJson  Json
+  webhookUrl  String?
+  createdAt   DateTime         @onCreate(now())
+  updatedAt   DateTime         @onCreate(now()) @onUpdate(now())
+  submissions FormSubmission[]
+
+  @@unique([storeId, slug])
+}
+
+model FormSubmission {
+  id        String         @id @onCreate(uuid())
+  formId    String
+  form      FormDefinition @relation(fields: [formId], references: [id], onDelete: Cascade)
+  dataJson  Json
+  createdAt DateTime       @onCreate(now())
+}
+
+model ExtensionApp {
+  id               String               @id @onCreate(uuid())
+  name             String
+  slug             String               @unique
+  description      String
+  webpageScriptUrl String?
+  appDeepLinkUrl   String?
+  webhookTargetUrl String?
+  scopes           String[]
+  createdAt        DateTime             @onCreate(now())
+  updatedAt        DateTime             @onCreate(now()) @onUpdate(now())
+  installs         InstalledExtension[]
+}
+
+model InstalledExtension {
+  id          String       @id @onCreate(uuid())
+  storeId     String
+  store       Store        @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  extensionId String
+  extension   ExtensionApp @relation(fields: [extensionId], references: [id], onDelete: Cascade)
+  configJson  Json?
+  isActive    Boolean      @default(true)
+  createdAt   DateTime     @onCreate(now())
+  updatedAt   DateTime     @onCreate(now()) @onUpdate(now())
+
+  @@unique([storeId, extensionId])
+}
+
+model Product {
+  id              String                @id @onCreate(uuid())
+  storeId         String
+  store           Store                 @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  title           String
+  slug            String
+  description     String?
+  kind            String                @default("PHYSICAL")
+  price           NumericString(12, 2)
+  cryptoPriceEth  NumericString(18, 8)?
+  weightGrams     Int?
+  dimensionsCm    Json?
+  stockQty        Int                   @default(0)
+  assetStorageKey String?
+  templatePayload Json?
+  seoMeta         Json?
+  embedding       Raw(sql`vector(1536)`)?
+  createdAt       DateTime              @onCreate(now())
+  updatedAt       DateTime              @onCreate(now()) @onUpdate(now())
+  orderItems      OrderItem[]
+
+  @@unique([storeId, slug])
+}
+
+model Order {
+  id               String                @id @onCreate(uuid())
+  storeId          String
+  store            Store                 @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  userId           String?
+  user             User?                 @relation(fields: [userId], references: [id], onDelete: SetNull)
+  paymentRail      String
+  paymentStatus    String                @default("PENDING")
+  currency         String                @default("USD")
+  fxRate           NumericString(12, 6)  @default(1.0)
+  totalAmount      NumericString(12, 2)
+  blockchainTxHash String?
+  shippingProvider String?
+  shippingRateId   String?
+  trackingCode     String?
+  shippingAddress  Json?
+  createdAt        DateTime              @onCreate(now())
+  updatedAt        DateTime              @onCreate(now()) @onUpdate(now())
+  items            OrderItem[]
+}
+
+model OrderItem {
+  id        String               @id @onCreate(uuid())
+  orderId   String
+  order     Order                @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product              @relation(fields: [productId], references: [id], onDelete: Cascade)
+  quantity  Int                  @default(1)
+  unitPrice NumericString(12, 2)
+}
+
+enum PiPaymentStatus {
+  PENDING
+  APPROVED
+  COMPLETED
+  CANCELLED
+  FAILED
+}
+
+model PiPayment {
+  id          String                @id @onCreate(uuid())
+  piPaymentId String                @unique
+  storeId     String?
+  orderId     String?
+  amountPi    NumericString(18, 7)?
+  memo        String?
+  txid        String?
+  status      PiPaymentStatus       @default(PENDING)
+  fulfilledAt DateTime?
+  createdAt   DateTime              @onCreate(now())
+  updatedAt   DateTime              @onCreate(now()) @onUpdate(now())
+
+  @@index([storeId])
+  @@index([orderId])
+  @@index([txid])
+}
+
+model PiWebhookEvent {
+  id          String   @id @onCreate(uuid())
+  eventKey    String   @unique
+  piPaymentId String
+  eventType   String
+  txid        String?
+  rawPayload  Json
+  processed   Boolean  @default(true)
+  createdAt   DateTime @onCreate(now())
+
+  @@index([piPaymentId])
+  @@index([eventType])
+}

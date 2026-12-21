@@ -1,0 +1,21 @@
+{
+    "name": "@jsecommerce/ui",
+    "version": "0.0.0",
+    "private": true,
+    "main": "./src/index.ts",
+    "types": "./src/index.ts",
+    "exports": {
+        ".": "./src/index.ts",
+        "./PricingCard": "./src/components/PricingCard.tsx",
+        "./ProductCheckoutEmbed": "./src/components/ProductCheckoutEmbed.tsx"
+    },
+    "peerDependencies": {
+        "react": "^18.0.0 || ^19.0.0",
+        "react-dom": "^18.0.0 || ^19.0.0"
+    },
+    "devDependencies": {
+        "@jsecommerce/typescript-config": "workspace:*",
+        "@types/react": "19.3.3",
+        "@types/react-dom": "19.3.0"
+    }
+}
