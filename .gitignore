@@ -19,3 +19,5 @@ build/
 .vercel/
 coverage/
 *.log
+
+insult-o-meter/
