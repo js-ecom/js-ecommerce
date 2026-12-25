@@ -1,0 +1,4 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "pnpm --filter @jsecommerce/database run db:contract && pnpm --filter storefront run build"
+}
