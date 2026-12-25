@@ -65,37 +65,13 @@ export interface StoreRecord {
 
 export interface PrismaCompatClient {
   store: {
-    findFirst: (args?: Record<string, unknown>) => Promise<StoreRecord | null>;
-    findUnique: (args?: Record<string, unknown>) => Promise<StoreRecord | null>;
-    findMany: (args?: Record<string, unknown>) => Promise<StoreRecord[]>;
-  };
-  $queryRaw: (strings: TemplateStringsArray, ...values: unknown[]) => Promise<unknown[]>;
-  $executeRaw: (strings: TemplateStringsArray, ...values: unknown[]) => Promise<unknown[]>;
-  [model: string]: unknown;
-}
-
-const rawClient = new Proxy(
-  {},
-  {
-    get(_target, prop) {
-      if (prop === "$queryRaw" || prop === "$executeRaw") {
-        return async (strings: TemplateStringsArray, ...values: unknown[]) => {
-          const text = strings.reduce(
-            (acc, part, idx) => acc + part + (idx < values.length ? `$${idx + 1}` : ""),
-            "",
-          );
-          const res = await getPool().query(text, values);
-          return res.rows;
-        };
-      }
-      return new Proxy(
-        {},
-        {
-          get(_mTarget, method) {
-            return async () => (method === "findMany" ? [] : null);
-          },
-        },
-      );
+    findFirst: (args?: Record<string, unknown>) =>
+      queryStoreByWhere(args?.where as Record<string, unknown> | undefined),
+    findUnique: (args?: Record<string, unknown>) =>
+      queryStoreByWhere(args?.where as Record<string, unknown> | undefined),
+    findMany: async (args?: Record<string, unknown>) => {
+      const one = await queryStoreByWhere(args?.where as Record<string, unknown> | undefined);
+      return one ? [one] : [];
     },
   },
 );
