@@ -18,7 +18,7 @@ export default function CheckoutView({
 
   const amountPi = useMemo(() => {
     if (!piUsdRate || piUsdRate <= 0) return 0;
-    return Number((cartTotalUsd / piUsdRate).toFixed(4));
+    return Number(((Number(cartTotalUsd) || 0) / piUsdRate).toFixed(4));
   }, [cartTotalUsd, piUsdRate]);
 
   return (
@@ -29,7 +29,7 @@ export default function CheckoutView({
           <p className="text-xs text-slate-500 font-mono">Order: {orderId}</p>
         </div>
         <div className="text-right">
-          <div className="text-sm font-semibold text-slate-900">${cartTotalUsd.toFixed(2)}</div>
+          <div className="text-sm font-semibold text-slate-900">${(Number(cartTotalUsd) || 0).toFixed(2)}</div>
           <div className="text-xs font-medium text-amber-700">{amountPi} PI</div>
         </div>
       </div>
