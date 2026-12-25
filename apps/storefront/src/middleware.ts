@@ -5,10 +5,30 @@ export const config = {
 };
 
 export async function middleware(req: NextRequest) {
-  const url = req.nextUrl;
-  const host = req.headers.get('host')?.split(':')[0] || 'localhost';
+    const { pathname } = req.nextUrl;
+
+  const BYPASS_PREFIXES = [
+    "/_next",
+    "/api",
+    "/pricing",
+    "/privacy",
+    "/terms",
+    "/embed",
+    "/favicon.ico",
+  ];
+
+  if (
+    BYPASS_PREFIXES.some(
+      (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+    )
+  ) {
+    return NextResponse.next();
+  }
+
+  const url = req.nextUrl.clone();
+  const host = req.headers.get("host")?.split(":")[0] || "localhost";
 
   // Forward host as tenant identifier to /[domain]/[[...slug]]
-  url.pathname = `/${host}${url.pathname}`;
+  url.pathname = `/${host}${pathname}`;
   return NextResponse.rewrite(url);
 }
