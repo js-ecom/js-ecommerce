@@ -21,3 +21,5 @@ coverage/
 *.log
 
 insult-o-meter/
+.vercel
+.env*
