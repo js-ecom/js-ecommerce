@@ -1,47 +1,101 @@
 import { Injectable } from '@nestjs/common';
-import { generateText, Output } from 'ai';
-import { openai } from '@ai-sdk/openai';
-import { z } from 'zod';
+import {
+  buildProductEmbeddingText,
+  CatalogSearchMatch,
+  generateCopilotReply,
+  generateEmbeddingVector,
+  generateMarketingCopy,
+  generateSeoMetadata,
+  toPgVectorLiteral,
+} from '@jsecommerce/ai-engine';
+import { PrismaService } from '../prisma/prisma.service';
+import {
+  CopilotChatDto,
+  GenerateCopyDto,
+  GenerateSeoDto,
+  ReindexVectorsDto,
+} from './ai.dto';
 
 @Injectable()
 export class AiService {
-  // 1. Auto-SEO Metadata Generator with Structured Output (Zod Schema)
-  async generateSeoMetadata(productTitle: string, rawDescription: string) {
-    const { output } = await generateText({
-      model: openai('gpt-4o'),
-      system: 'You are an expert e-commerce SEO specialist. Generate high-ranking search engine metadata.',
-      prompt: `Product: ${productTitle}\nDescription: ${rawDescription}`,
-      output: Output.object({
-        schema: z.object({
-          seoTitle: z.string().max(60).describe('Optimized title tag under 60 characters'),
-          metaDescription: z.string().max(160).describe('Compelling meta description under 160 characters'),
-          keywords: z.array(z.string()).describe('5-7 high-intent search keywords'),
-        }),
-      }),
-    });
+  constructor(private readonly prisma: PrismaService) {}
 
-    return output;
+  async generateSeo(dto: GenerateSeoDto) {
+    return generateSeoMetadata(dto.title, dto.description, dto.storeName);
   }
 
-  // 2. AI Copywriter (Transforms rough features into persuasive product descriptions)
-  async generateMarketingCopy(productTitle: string, bulletPoints: string[], tone: 'luxury' | 'urgent' | 'minimalist') {
-    const { text } = await generateText({
-      model: openai('gpt-4o'),
-      system: `You are a world-class conversion copywriter. Write in a ${tone} tone of voice. Output clean Markdown.`,
-      prompt: `Write a compelling product description and bullet features for "${productTitle}" based on these points:\n- ${bulletPoints.join('\n- ')}`,
-    });
-
-    return { copy: text };
+  async generateCopy(dto: GenerateCopyDto) {
+    const copy = await generateMarketingCopy(dto.title, dto.bulletPoints, dto.tone);
+    return { copy };
   }
 
-  // 3. Storefront Copilot / RAG Chat Assistant
-  async chatWithCopilot(storeName: string, customerQuery: string, catalogContext?: string) {
-    const { text } = await generateText({
-      model: openai('gpt-4o'),
-      system: `You are an AI shopping assistant for "${storeName}". Help customers find products, answer shipping questions, and recommend items based on the provided catalog context:\n\n${catalogContext || 'General e-commerce store.'}`,
-      prompt: customerQuery,
+  async semanticSearch(storeId: string, query: string, limit = 5): Promise<CatalogSearchMatch[]> {
+    const queryVector = await generateEmbeddingVector(query);
+    const vectorLiteral = toPgVectorLiteral(queryVector);
+
+    const rows = await this.prisma.$queryRaw`
+      SELECT
+        id,
+        title,
+        description,
+        price,
+        1 - (embedding <=> ${vectorLiteral}::vector) AS similarity
+      FROM "Product"
+      WHERE "storeId" = ${storeId}
+        AND embedding IS NOT NULL
+      ORDER BY embedding <=> ${vectorLiteral}::vector ASC
+      LIMIT ${limit}
+    `;
+
+    return rows as CatalogSearchMatch[];
+  }
+
+  async chatWithCopilot(dto: CopilotChatDto) {
+    const matches = await this.semanticSearch(dto.storeId, dto.query, dto.limit).catch(
+      () => [] as CatalogSearchMatch[],
+    );
+
+    const catalogContext = matches.length
+      ? matches
+          .map(
+            (m) =>
+              `- ${m.title} (${m.price}) [similarity=${Number(m.similarity).toFixed(2)}]: ${m.description ?? ''}`,
+          )
+          .join('\n')
+      : undefined;
+
+    const response = await generateCopilotReply({
+      storeName: dto.storeName,
+      query: dto.query,
+      catalogContext,
     });
 
-    return { response: text };
+    return { response, matches };
+  }
+
+  async reindexStoreVectors(dto: ReindexVectorsDto) {
+    const products = await this.prisma.product.findMany({
+      where: { storeId: dto.storeId },
+      select: { id: true, title: true, description: true },
+    });
+
+    let indexed = 0;
+    for (const product of products) {
+      const text = buildProductEmbeddingText({
+        title: product.title,
+        description: product.description,
+      });
+      const embedding = await generateEmbeddingVector(text);
+      const vectorLiteral = toPgVectorLiteral(embedding);
+
+      await this.prisma.$executeRaw`
+        UPDATE "Product"
+        SET embedding = ${vectorLiteral}::vector
+        WHERE id = ${product.id}
+      `;
+      indexed += 1;
+    }
+
+    return { storeId: dto.storeId, indexed };
   }
 }

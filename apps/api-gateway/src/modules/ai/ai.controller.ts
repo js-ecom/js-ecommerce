@@ -1,4 +1,10 @@
-import { Controller, Post, Body } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Post } from '@nestjs/common';
+import {
+  CopilotChatDtoSchema,
+  GenerateCopyDtoSchema,
+  GenerateSeoDtoSchema,
+  ReindexVectorsDtoSchema,
+} from './ai.dto';
 import { AiService } from './ai.service';
 
 @Controller('ai')
@@ -6,17 +12,38 @@ export class AiController {
   constructor(private readonly aiService: AiService) {}
 
   @Post('seo')
-  generateSeo(@Body() body: { title: string; description: string }) {
-    return this.aiService.generateSeoMetadata(body.title, body.description);
+  generateSeo(@Body() body: unknown) {
+    const parsed = GenerateSeoDtoSchema.safeParse(body);
+    if (!parsed.success) {
+      throw new BadRequestException(parsed.error.flatten());
+    }
+    return this.aiService.generateSeo(parsed.data);
   }
 
   @Post('copywriter')
-  generateCopy(@Body() body: { title: string; bulletPoints: string[]; tone: 'luxury' | 'urgent' | 'minimalist' }) {
-    return this.aiService.generateMarketingCopy(body.title, body.bulletPoints, body.tone);
+  generateCopy(@Body() body: unknown) {
+    const parsed = GenerateCopyDtoSchema.safeParse(body);
+    if (!parsed.success) {
+      throw new BadRequestException(parsed.error.flatten());
+    }
+    return this.aiService.generateCopy(parsed.data);
   }
 
   @Post('copilot')
-  copilotChat(@Body() body: { storeName: string; query: string; catalogContext?: string }) {
-    return this.aiService.chatWithCopilot(body.storeName, body.query, body.catalogContext);
+  copilotChat(@Body() body: unknown) {
+    const parsed = CopilotChatDtoSchema.safeParse(body);
+    if (!parsed.success) {
+      throw new BadRequestException(parsed.error.flatten());
+    }
+    return this.aiService.chatWithCopilot(parsed.data);
+  }
+
+  @Post('reindex-vectors')
+  reindexVectors(@Body() body: unknown) {
+    const parsed = ReindexVectorsDtoSchema.safeParse(body);
+    if (!parsed.success) {
+      throw new BadRequestException(parsed.error.flatten());
+    }
+    return this.aiService.reindexStoreVectors(parsed.data);
   }
 }

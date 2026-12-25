@@ -5,11 +5,11 @@ packages:
 overrides:
   temporal-polyfill: "^1.0.9"
 
-onlyBuiltDependencies:
-  - bufferutil
-  - esbuild
-  - utf-8-validate
-  - prisma
-  - "@prisma/client"
-  - "@prisma/engines"
-  - sharp
+allowBuilds:
+  bufferutil: true
+  esbuild: true
+  utf-8-validate: true
+  prisma: true
+  "@prisma/client": true
+  "@prisma/engines": true
+  sharp: true
