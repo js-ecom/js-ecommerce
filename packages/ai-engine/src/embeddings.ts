@@ -1,5 +1,5 @@
 import { embed } from "ai";
-import { createGeminiProvider } from "./gemini-client";
+import { createGeminiProvider } from "./gemini-client.js";
 
 export const GEMINI_EMBEDDING_DIMENSIONS = 768;
 

@@ -1,10 +1,20 @@
+import { fileURLToPath } from "node:url";
 import fs from "node:fs";
 import path from "node:path";
+const __databaseDir = (() => {
+  if (typeof __dirname !== "undefined") return __dirname;
+  try {
+    return path.dirname(fileURLToPath(new Function("return import.meta.url;")()));
+  } catch {
+    return process.cwd();
+  }
+})();
+
 import { MongoClient, type Db, type Document } from "mongodb";
 
 const candidatePaths = [
-  path.resolve(__dirname, "../prisma/schema.json"),
-  path.resolve(__dirname, "../../prisma/schema.json"),
+  path.resolve(__databaseDir, "../prisma/schema.json"),
+  path.resolve(__databaseDir, "../../prisma/schema.json"),
   path.resolve(process.cwd(), "packages/database/prisma/schema.json"),
 ];
 

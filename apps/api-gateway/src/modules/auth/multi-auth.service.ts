@@ -6,7 +6,12 @@ import { verifyMessage } from 'viem';
 import * as crypto from 'crypto';
 import Redis from 'ioredis';
 
-const redis = new Redis(process.env.REDIS_URL || 'redis://localhost:6379');
+const redis = new Redis(process.env.REDIS_URL || "redis://localhost:6379", {
+  lazyConnect: true,
+  maxRetriesPerRequest: 1,
+  enableOfflineQueue: false,
+});
+redis.on("error", () => {});
 
 @Injectable()
 export class MultiAuthService {

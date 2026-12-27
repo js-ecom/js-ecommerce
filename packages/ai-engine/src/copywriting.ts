@@ -1,8 +1,8 @@
 import { generateObject, generateText } from "ai";
-import { createGeminiProvider, getGeminiApiKey } from "./gemini-client";
-import { CopyTone, SeoMetadata, SeoMetadataSchema } from "./types";
+import { createGeminiProvider, getGeminiApiKey } from "./gemini-client.js";
+import { CopyTone, SeoMetadata, SeoMetadataSchema } from "./types.js";
 
-const DEFAULT_CHAT_MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+const DEFAULT_CHAT_MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 
 export async function generateSeoMetadata(
   productTitle: string,
