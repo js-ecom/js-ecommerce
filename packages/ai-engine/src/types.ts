@@ -1,6 +1,6 @@
-import { z } from 'zod';
+import { z } from "zod";
 
-export const CopyToneSchema = z.enum(['luxury', 'urgent', 'minimalist', 'technical']);
+export const CopyToneSchema = z.enum(["luxury", "urgent", "minimalist", "technical"]);
 export type CopyTone = z.infer<typeof CopyToneSchema>;
 
 export const SeoMetadataSchema = z.object({

@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { Pool } from "pg";
+import { MongoClient, type Db, type Document } from "mongodb";
 
 const candidatePaths = [
   path.resolve(__dirname, "../prisma/schema.json"),
@@ -13,28 +13,43 @@ const contract = schemaPath
   ? JSON.parse(fs.readFileSync(schemaPath, "utf8"))
   : {};
 
-const globalForDb = globalThis as typeof globalThis & {
-  __jsEcommercePgPool?: Pool;
+const globalForMongo = globalThis as typeof globalThis & {
+  __jsEcommerceMongoClient?: MongoClient;
+  __jsEcommerceMongoPromise?: Promise<MongoClient>;
 };
 
-function isLocalConnectionString(connStr: string | undefined): boolean {
-  if (!connStr) return true;
-  return /@(localhost|127\.0\.0\.1)(:\d+)?(\/|$|\?)/i.test(connStr);
+async function getMongoClient(): Promise<MongoClient | null> {
+  const uri = process.env.MONGODB_URI;
+  if (!uri) return null;
+
+  if (globalForMongo.__jsEcommerceMongoClient) {
+    return globalForMongo.__jsEcommerceMongoClient;
+  }
+
+  if (!globalForMongo.__jsEcommerceMongoPromise) {
+    const client = new MongoClient(uri, {
+      maxPoolSize: 5,
+      serverSelectionTimeoutMS: 5000,
+    });
+    globalForMongo.__jsEcommerceMongoPromise = client
+      .connect()
+      .then((connected) => {
+        globalForMongo.__jsEcommerceMongoClient = connected;
+        return connected;
+      })
+      .catch((err) => {
+        globalForMongo.__jsEcommerceMongoPromise = undefined;
+        throw err;
+      });
+  }
+
+  return globalForMongo.__jsEcommerceMongoPromise;
 }
 
-function getPool(): Pool {
-  if (!globalForDb.__jsEcommercePgPool) {
-    const connStr = process.env.DATABASE_URL;
-    const useSsl =
-      process.env.DATABASE_SSL === "require" ||
-      (!isLocalConnectionString(connStr) && process.env.DATABASE_SSL !== "disable");
-
-    globalForDb.__jsEcommercePgPool = new Pool({
-      connectionString: connStr,
-      ssl: useSsl ? { rejectUnauthorized: false } : undefined,
-    });
-  }
-  return globalForDb.__jsEcommercePgPool;
+async function getDb(): Promise<Db | null> {
+  const client = await getMongoClient();
+  if (!client) return null;
+  return client.db(process.env.MONGODB_DB_NAME || "jsecommerce");
 }
 
 export interface StorePageRecord {
@@ -69,6 +84,7 @@ export interface StoreRecord {
   name: string;
   slug: string;
   customDomain?: string | null;
+  localDbUrl?: string | null;
   theme?: Record<string, unknown> | null;
   seoTitle?: string | null;
   seoDescription?: string | null;
@@ -108,12 +124,18 @@ function buildFallbackStore(domainHint: string): StoreRecord {
         isPublished: true,
         layoutJson: {
           css: "body{font-family:system-ui,sans-serif;margin:0;padding:4rem 1.5rem;background:#f8fafc;color:#0f172a}.wrap{max-width:48rem;margin:0 auto}.cta{display:inline-block;margin-top:1.5rem;padding:.75rem 1.25rem;background:#0f172a;color:#fff;border-radius:.5rem;text-decoration:none}",
-          html: "<section class=\"wrap\"><h1>JS Ecommerce Storefront</h1><p>Fallback storefront active while waiting for a hosted PostgreSQL connection.</p><a class=\"cta\" href=\"/checkout\">Go to Checkout</a></section>",
+          html: '<section class="wrap"><h1>JS Ecommerce Storefront</h1><p>Fallback storefront active while MongoDB is unseeded or unreachable.</p><a class="cta" href="/checkout">Go to Checkout</a></section>',
         },
       },
     ],
     extensions: [],
   };
+}
+
+function normalizeId(doc: Document): string {
+  if (typeof doc.id === "string" && doc.id) return doc.id;
+  if (doc._id != null) return String(doc._id);
+  return "";
 }
 
 async function queryStoreByWhere(
@@ -154,111 +176,123 @@ async function queryStoreByWhere(
   const primaryDomain = Array.from(candidates)[0] ?? "jsecommerce.vercel.app";
   const allowFallback = process.env.DISABLE_STORE_FALLBACK !== "1";
 
-  if (!process.env.DATABASE_URL) {
+  if (!process.env.MONGODB_URI) {
     return allowFallback ? buildFallbackStore(primaryDomain) : null;
   }
 
-  const pool = getPool();
-
   try {
-    let storeRow: Record<string, unknown> | undefined;
-
-    if (typeof where?.id === "string" && where.id.trim()) {
-      const res = await pool.query(
-        `SELECT * FROM "Store" WHERE "id" = $1 LIMIT 1`,
-        [where.id.trim()],
-      );
-      storeRow = res.rows[0];
-    } else if (candidates.size > 0) {
-      const list = Array.from(candidates);
-      const res = await pool.query(
-        `SELECT * FROM "Store"
-         WHERE LOWER(COALESCE("customDomain", '')) = ANY($1::text[])
-            OR LOWER(COALESCE("localDbUrl", '')) = ANY($1::text[])
-            OR LOWER("slug") = ANY($1::text[])
-         LIMIT 1`,
-        [list],
-      );
-      storeRow = res.rows[0];
-    } else {
-      const res = await pool.query(`SELECT * FROM "Store" LIMIT 1`);
-      storeRow = res.rows[0];
-    }
-
-    if (!storeRow) {
+    const db = await getDb();
+    if (!db) {
       return allowFallback ? buildFallbackStore(primaryDomain) : null;
     }
 
-    const storeId = String(storeRow.id);
+    const storesCol = db.collection<Document>("stores");
+    let storeDoc: Document | null = null;
+
+    if (typeof where?.id === "string" && where.id.trim()) {
+      storeDoc = await storesCol.findOne({ id: where.id.trim() });
+    } else if (candidates.size > 0) {
+      const list = Array.from(candidates);
+      storeDoc = await storesCol.findOne({
+        $or: [
+          { customDomainLower: { $in: list } },
+          { slugLower: { $in: list } },
+          { customDomain: { $in: list } },
+          { localDbUrl: { $in: list } },
+          { slug: { $in: list } },
+        ],
+      });
+    } else {
+      storeDoc = await storesCol.findOne({});
+    }
+
+    if (!storeDoc) {
+      return allowFallback ? buildFallbackStore(primaryDomain) : null;
+    }
+
+    const storeId = normalizeId(storeDoc);
     const pagesInclude =
       include && typeof include.pages === "object" && include.pages !== null
         ? (include.pages as { where?: Record<string, unknown> })
         : undefined;
     const pagePathFilter = pagesInclude?.where?.path;
 
-    const pagesSql =
-      typeof pagePathFilter === "string"
-        ? `SELECT "id", "storeId", "title", "path", "layoutJson", "seoMeta", "isPublished"
-           FROM "StorePage"
-           WHERE "storeId" = $1 AND "isPublished" = true AND "path" = $2
-           ORDER BY "createdAt" ASC`
-        : `SELECT "id", "storeId", "title", "path", "layoutJson", "seoMeta", "isPublished"
-           FROM "StorePage"
-           WHERE "storeId" = $1 AND "isPublished" = true
-           ORDER BY CASE WHEN "path" = '/' THEN 0 ELSE 1 END, "createdAt" ASC`;
+    const pageQuery: Document = {
+      storeId,
+      isPublished: true,
+    };
+    if (typeof pagePathFilter === "string") {
+      pageQuery.path = pagePathFilter;
+    }
 
-    const pagesParams =
-      typeof pagePathFilter === "string" ? [storeId, pagePathFilter] : [storeId];
-
-    const [pagesRes, extRes] = await Promise.all([
-      pool
-        .query(pagesSql, pagesParams)
-        .catch(() => ({ rows: [] as Record<string, unknown>[] })),
-      pool
-        .query(
-          `SELECT ie."id", ie."storeId", ie."extensionId", ie."isEnabled",
-                  ea."slug", ea."name", ea."webpageScriptUrl"
-           FROM "InstalledExtension" ie
-           LEFT JOIN "ExtensionApp" ea ON ea."id" = ie."extensionId"
-           WHERE ie."storeId" = $1 AND ie."isEnabled" = true`,
-          [storeId],
-        )
-        .catch(() => ({ rows: [] as Record<string, unknown>[] })),
+    const [pageDocs, extDocs] = await Promise.all([
+      db
+        .collection<Document>("store_pages")
+        .find(pageQuery)
+        .toArray()
+        .catch(() => []),
+      db
+        .collection<Document>("installed_extensions")
+        .find({ storeId, $or: [{ isEnabled: true }, { isActive: true }] })
+        .toArray()
+        .catch(() => []),
     ]);
 
-    const gaId =
-      (storeRow.gaMeasurementId as string | null | undefined) ??
-      (storeRow.googleAnalyticsId as string | null | undefined) ??
-      null;
-
-    const extensions: StoreExtensionRecord[] = (extRes.rows ?? []).map((row) => ({
-      id: String(row.id),
-      storeId: String(row.storeId),
-      extensionId: String(row.extensionId),
-      isEnabled: Boolean(row.isEnabled),
-      isActive: Boolean(row.isEnabled),
-      slug: (row.slug as string | null | undefined) ?? null,
-      name: (row.name as string | null | undefined) ?? null,
-      webpageScriptUrl: (row.webpageScriptUrl as string | null | undefined) ?? null,
-      extension: {
-        slug: (row.slug as string | null | undefined) ?? null,
-        name: (row.name as string | null | undefined) ?? null,
-        webpageScriptUrl: (row.webpageScriptUrl as string | null | undefined) ?? null,
-      },
+    const pages: StorePageRecord[] = pageDocs.map((p) => ({
+      id: normalizeId(p),
+      storeId: String(p.storeId ?? storeId),
+      title: String(p.title ?? "Page"),
+      path: String(p.path ?? "/"),
+      layoutJson: p.layoutJson ?? { html: "", css: "" },
+      seoMeta: p.seoMeta ?? null,
+      isPublished: Boolean(p.isPublished ?? true),
     }));
 
+    const extensions: StoreExtensionRecord[] = extDocs.map((e) => {
+      const nested =
+        e.extension && typeof e.extension === "object"
+          ? (e.extension as Record<string, unknown>)
+          : undefined;
+      const slug = (e.slug ?? nested?.slug ?? null) as string | null;
+      const name = (e.name ?? nested?.name ?? null) as string | null;
+      const webpageScriptUrl = (e.webpageScriptUrl ??
+        nested?.webpageScriptUrl ??
+        null) as string | null;
+
+      return {
+        id: normalizeId(e),
+        storeId: String(e.storeId ?? storeId),
+        extensionId: String(e.extensionId ?? ""),
+        isEnabled: Boolean(e.isEnabled ?? e.isActive ?? true),
+        isActive: Boolean(e.isActive ?? e.isEnabled ?? true),
+        slug,
+        name,
+        webpageScriptUrl,
+        extension: { slug, name, webpageScriptUrl },
+      };
+    });
+
+    const gaId =
+      (storeDoc.gaMeasurementId as string | null | undefined) ??
+      (storeDoc.googleAnalyticsId as string | null | undefined) ??
+      null;
+
     return {
-      ...(storeRow as unknown as StoreRecord),
-      theme: (storeRow.theme as Record<string, unknown> | null | undefined) ?? null,
-      seoTitle: (storeRow.seoTitle as string | null | undefined) ?? null,
-      seoDescription: (storeRow.seoDescription as string | null | undefined) ?? null,
+      ...(storeDoc as unknown as StoreRecord),
+      id: storeId,
+      name: String(storeDoc.name ?? "Store"),
+      slug: String(storeDoc.slug ?? "store"),
+      customDomain: (storeDoc.customDomain as string | null | undefined) ?? null,
+      theme: (storeDoc.theme as Record<string, unknown> | null | undefined) ?? null,
+      seoTitle: (storeDoc.seoTitle as string | null | undefined) ?? null,
+      seoDescription: (storeDoc.seoDescription as string | null | undefined) ?? null,
       gaMeasurementId: gaId,
       googleAnalyticsId: gaId,
-      pages: (pagesRes.rows as unknown as StorePageRecord[]) ?? [],
+      pages,
       extensions,
     };
   } catch (err) {
-    console.error("[packages/database] store query failed:", err);
+    console.error("[packages/database] mongodb store query failed:", err);
     return allowFallback ? buildFallbackStore(primaryDomain) : null;
   }
 }
@@ -290,25 +324,8 @@ const rawClient = new Proxy(
   {
     get(target, prop, receiver) {
       if (prop === "store") return storeDelegate;
-      if (prop === "$queryRaw") {
-        return async (strings: TemplateStringsArray, ...values: unknown[]) => {
-          const text = strings.reduce(
-            (acc, part, idx) => acc + part + (idx < values.length ? `$${idx + 1}` : ""),
-            "",
-          );
-          const res = await getPool().query(text, values);
-          return res.rows;
-        };
-      }
-      if (prop === "$executeRaw") {
-        return async (strings: TemplateStringsArray, ...values: unknown[]) => {
-          const text = strings.reduce(
-            (acc, part, idx) => acc + part + (idx < values.length ? `$${idx + 1}` : ""),
-            "",
-          );
-          const res = await getPool().query(text, values);
-          return [res.rowCount ?? 0];
-        };
+      if (prop === "$queryRaw" || prop === "$executeRaw") {
+        return async () => [];
       }
       return Reflect.get(target, prop, receiver);
     },
@@ -316,5 +333,5 @@ const rawClient = new Proxy(
 );
 
 export const prisma = rawClient as unknown as PrismaCompatClient;
-export { contract, getPool };
+export { contract, getDb, getMongoClient };
 export type * from "../prisma/schema.d.ts";

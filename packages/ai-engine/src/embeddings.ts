@@ -1,7 +1,7 @@
-import { embed } from 'ai';
-import { openai } from '@ai-sdk/openai';
+import { embed } from "ai";
+import { createGeminiProvider } from "./gemini-client";
 
-export const EMBEDDING_DIMENSIONS = 1536;
+export const GEMINI_EMBEDDING_DIMENSIONS = 768;
 
 export function buildProductEmbeddingText(input: {
   title: string;
@@ -9,31 +9,30 @@ export function buildProductEmbeddingText(input: {
   kind?: string;
   tags?: string[];
 }): string {
-  const parts = [
+  return [
     `Title: ${input.title.trim()}`,
     input.kind ? `Kind: ${input.kind}` : null,
     input.description ? `Description: ${input.description.trim()}` : null,
-    input.tags?.length ? `Tags: ${input.tags.join(', ')}` : null,
-  ].filter(Boolean);
-
-  return parts.join('\n');
+    input.tags?.length ? `Tags: ${input.tags.join(", ")}` : null,
+  ]
+    .filter(Boolean)
+    .join("\n");
 }
 
 export async function generateEmbeddingVector(text: string): Promise<number[]> {
   const normalized = text.trim();
   if (!normalized) {
-    throw new Error('Cannot generate embedding for empty text.');
+    throw new Error("Cannot generate embedding for empty text.");
   }
 
+  const google = createGeminiProvider();
   const { embedding } = await embed({
-    model: openai.embedding('text-embedding-3-small'),
+    model: google.textEmbeddingModel("text-embedding-004"),
     value: normalized,
   });
 
-  if (embedding.length !== EMBEDDING_DIMENSIONS) {
-    throw new Error(
-      `Expected ${EMBEDDING_DIMENSIONS}-dim embedding, received ${embedding.length}.`,
-    );
+  if (!Array.isArray(embedding) || embedding.length === 0) {
+    throw new Error("Received empty embedding vector from Gemini.");
   }
 
   return embedding;

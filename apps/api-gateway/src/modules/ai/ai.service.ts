@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable } from "@nestjs/common";
 import {
   buildProductEmbeddingText,
   CatalogSearchMatch,
@@ -7,14 +7,14 @@ import {
   generateMarketingCopy,
   generateSeoMetadata,
   toPgVectorLiteral,
-} from '@jsecommerce/ai-engine';
-import { PrismaService } from '../prisma/prisma.service';
+} from "@jsecommerce/ai-engine";
+import { PrismaService } from "../prisma/prisma.service";
 import {
   CopilotChatDto,
   GenerateCopyDto,
   GenerateSeoDto,
   ReindexVectorsDto,
-} from './ai.dto';
+} from "./ai.dto";
 
 @Injectable()
 export class AiService {
@@ -25,11 +25,19 @@ export class AiService {
   }
 
   async generateCopy(dto: GenerateCopyDto) {
-    const copy = await generateMarketingCopy(dto.title, dto.bulletPoints, dto.tone);
+    const copy = await generateMarketingCopy(
+      dto.title,
+      dto.bulletPoints,
+      dto.tone,
+    );
     return { copy };
   }
 
-  async semanticSearch(storeId: string, query: string, limit = 5): Promise<CatalogSearchMatch[]> {
+  async semanticSearch(
+    storeId: string,
+    query: string,
+    limit = 5,
+  ): Promise<CatalogSearchMatch[]> {
     const queryVector = await generateEmbeddingVector(query);
     const vectorLiteral = toPgVectorLiteral(queryVector);
 
@@ -51,17 +59,19 @@ export class AiService {
   }
 
   async chatWithCopilot(dto: CopilotChatDto) {
-    const matches = await this.semanticSearch(dto.storeId, dto.query, dto.limit).catch(
-      () => [] as CatalogSearchMatch[],
-    );
+    const matches = await this.semanticSearch(
+      dto.storeId,
+      dto.query,
+      dto.limit,
+    ).catch(() => [] as CatalogSearchMatch[]);
 
     const catalogContext = matches.length
       ? matches
           .map(
             (m) =>
-              `- ${m.title} (${m.price}) [similarity=${Number(m.similarity).toFixed(2)}]: ${m.description ?? ''}`,
+              `- ${m.title} (${m.price}) [similarity=${Number(m.similarity).toFixed(2)}]: ${m.description ?? ""}`,
           )
-          .join('\n')
+          .join("\n")
       : undefined;
 
     const response = await generateCopilotReply({

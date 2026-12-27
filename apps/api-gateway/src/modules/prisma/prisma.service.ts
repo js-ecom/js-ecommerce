@@ -1,65 +1,60 @@
-import {
-  Injectable,
-  OnModuleInit,
-  OnModuleDestroy,
-  Logger,
-} from "@nestjs/common";
-import { db, Prisma } from "@jsecommerce/database";
+import { Injectable, OnModuleDestroy, OnModuleInit } from "@nestjs/common";
+import { prisma } from "@jsecommerce/database";
+
+export type CompatTransactionClient = typeof prisma & Record<string, any>;
 
 @Injectable()
 export class PrismaService implements OnModuleInit, OnModuleDestroy {
-  private readonly logger = new Logger(PrismaService.name);
-  public readonly client = db;
+  public readonly client: CompatTransactionClient = prisma as CompatTransactionClient;
 
-  user = this.client.user;
-  authenticator = this.client.authenticator;
-  oauthAccount = this.client.oAuthAccount;
-  businessEntity = this.client.businessEntity;
-  store = this.client.store;
-  storePage = this.client.storePage;
-  formDefinition = this.client.formDefinition;
-  formSubmission = this.client.formSubmission;
-  extensionApp = this.client.extensionApp;
-  installedExtension = this.client.installedExtension;
-  product = this.client.product;
-  order = this.client.order;
-  orderItem = this.client.orderItem;
-
-  $transaction<R>(
-    fn: (tx: Prisma.TransactionClient) => Promise<R>,
-    options?: {
-      maxWait?: number;
-      timeout?: number;
-      isolationLevel?:
-        "ReadUncommitted" | "ReadCommitted" | "RepeatableRead" | "Serializable";
-    },
-  ): Promise<R> {
-    return this.client.$transaction(fn, options);
+  async onModuleInit(): Promise<void> {
+    // MongoDB client connects lazily on first operation.
   }
 
-  $queryRaw: typeof db.$queryRaw = (...args: Parameters<typeof db.$queryRaw>) =>
-    this.client.$queryRaw(...args);
-
-  $executeRaw: typeof db.$executeRaw = (
-    ...args: Parameters<typeof db.$executeRaw>
-  ) => this.client.$executeRaw(...args);
-
-  $executeRawUnsafe: typeof db.$executeRawUnsafe = (
-    ...args: Parameters<typeof db.$executeRawUnsafe>
-  ) => this.client.$executeRawUnsafe(...args);
-
-  async onModuleInit() {
-    try {
-      await this.client.$connect();
-      this.logger.log("Connected to PostgreSQL & pgvector database.");
-    } catch (error) {
-      this.logger.error("Failed to connect to the database:", error);
-      throw error;
+  async onModuleDestroy(): Promise<void> {
+    if (typeof (prisma as unknown as { $disconnect?: () => Promise<void> }).$disconnect === "function") {
+      await (prisma as unknown as { $disconnect: () => Promise<void> }).$disconnect();
     }
   }
 
-  async onModuleDestroy() {
-    await this.client.$disconnect();
-    this.logger.log("Disconnected from PostgreSQL database.");
+  async $transaction<R>(fn: (tx: CompatTransactionClient) => Promise<R>): Promise<R> {
+    const txClient = prisma as CompatTransactionClient;
+    if (typeof txClient.$transaction === "function") {
+      return txClient.$transaction(fn);
+    }
+    return fn(txClient);
+  }
+
+  get user() { return this.client.user; }
+  get oAuthAccount() { return this.client.oAuthAccount; }
+  get authenticator() { return this.client.authenticator; }
+  get businessEntity() { return this.client.businessEntity; }
+  get extensionApp() { return this.client.extensionApp; }
+  get installedExtension() { return this.client.installedExtension; }
+  get store() { return this.client.store; }
+  get product() { return this.client.product; }
+  get order() { return this.client.order; }
+
+  async $queryRaw<T = unknown>(query: TemplateStringsArray | string, ...values: unknown[]): Promise<T> {
+    if (typeof this.client.$queryRaw === "function") {
+      const result = await this.client.$queryRaw(query as TemplateStringsArray, ...values);
+      return result as unknown as T;
+    }
+    return [] as unknown as T;
+  }
+
+  async $executeRaw(query: TemplateStringsArray | string, ...values: unknown[]): Promise<number> {
+    if (typeof this.client.$executeRaw === "function") {
+      const result = await this.client.$executeRaw(query as TemplateStringsArray, ...values);
+      return typeof result === "number" ? result : 0;
+    }
+    return 0;
+  }
+
+  $executeRawUnsafe(query: string, ...values: unknown[]): Promise<number> {
+    if (typeof this.client.$executeRawUnsafe === "function") {
+      return this.client.$executeRawUnsafe(query, ...values);
+    }
+    return Promise.resolve(0);
   }
 }

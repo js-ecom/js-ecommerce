@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import type { CompatTransactionClient } from '../prisma/prisma.service';
 import { SyncOrderDto } from './pos.dto';
-import { Prisma } from '@jsecommerce/database';
 
 @Injectable()
 export class PosService {
@@ -28,7 +28,7 @@ export class PosService {
       };
     }
 
-    return await this.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+    return await this.prisma.$transaction(async (tx: CompatTransactionClient) => {
       const walkInUser = await tx.user.upsert({
         where: { email: 'pos-walkin@jsecommerce.local' },
         update: {},

@@ -1,5 +1,6 @@
 import { Injectable } from "@nestjs/common";
-import { db as prisma } from "@jsecommerce/database";
+import { prisma } from '@jsecommerce/database';
+const db = prisma as Record<string, any>;
 import * as crypto from "crypto";
 
 @Injectable()
@@ -16,7 +17,7 @@ export class ExtensionsService {
       scopes?: string[];
     },
   ) {
-    const extension = await prisma.extensionApp.upsert({
+    const extension = await db.extensionApp.upsert({
       where: { slug: dto.slug },
       update: {
         name: dto.name,
@@ -37,7 +38,7 @@ export class ExtensionsService {
       },
     });
 
-    return prisma.installedExtension.upsert({
+    return db.installedExtension.upsert({
       where: { storeId_extensionId: { storeId, extensionId: extension.id } },
       update: { isActive: true },
       create: { storeId, extensionId: extension.id, isActive: true },
@@ -46,7 +47,7 @@ export class ExtensionsService {
   }
 
   async dispatchStoreEvent(storeId: string, event: string, payload: unknown) {
-    const installed = await prisma.installedExtension.findMany({
+    const installed = await db.installedExtension.findMany({
       where: { storeId, isActive: true },
       include: { extension: true },
     });

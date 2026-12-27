@@ -1,12 +1,13 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { db as prisma } from '@jsecommerce/database';
+import { prisma } from '@jsecommerce/database';
+const db = prisma as Record<string, any>;
 
 @Injectable()
 export class TenantsService {
   async resolveStoreByHost(host: string) {
     const cleanHost = host.split(':')[0].toLowerCase();
 
-    const store = await prisma.store.findFirst({
+    const store = await db.store.findFirst({
       where: {
         OR: [
           { customDomain: cleanHost },
@@ -41,7 +42,7 @@ export class TenantsService {
     customDomain?: string;
     defaultCurrency?: string;
   }) {
-    return prisma.store.create({
+    return db.store.create({
       data: {
         ...dto,
         pages: {

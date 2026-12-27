@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { db as prisma } from '@jsecommerce/database';
+import { prisma } from '@jsecommerce/database';
+const db = prisma as Record<string, any>;
 
 @Injectable()
 export class ComplianceService {
@@ -13,7 +14,7 @@ export class ComplianceService {
       taxId?: string;
     },
   ) {
-    const business = await prisma.businessEntity.create({
+    const business = await db.businessEntity.create({
       data: {
         ownerId,
         legalName: dto.legalName,
@@ -35,7 +36,7 @@ export class ComplianceService {
   }
 
   async getKybStatus(businessId: string) {
-    const business = await prisma.businessEntity.findUnique({
+    const business = await db.businessEntity.findUnique({
       where: { id: businessId },
     });
     if (!business) {
@@ -49,7 +50,7 @@ export class ComplianceService {
     kybStatus?: 'UNVERIFIED' | 'PENDING_REVIEW' | 'APPROVED' | 'REJECTED';
     kycStatus?: 'UNVERIFIED' | 'PENDING_REVIEW' | 'APPROVED' | 'REJECTED';
   }) {
-    const updated = await prisma.businessEntity.update({
+    const updated = await db.businessEntity.update({
       where: { id: payload.businessId },
       data: {
         ...(payload.kybStatus ? { kybStatus: payload.kybStatus } : {}),

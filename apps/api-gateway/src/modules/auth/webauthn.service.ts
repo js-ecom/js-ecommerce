@@ -8,7 +8,8 @@ import {
   type VerifiedRegistrationResponse,
   type VerifiedAuthenticationResponse,
 } from "@simplewebauthn/server";
-import { db as prisma } from "@jsecommerce/database";
+import { prisma } from '@jsecommerce/database';
+const db = prisma as Record<string, any>;
 import * as crypto from "crypto";
 import Redis from "ioredis";
 
@@ -22,7 +23,7 @@ export class WebAuthnService {
     process.env.WEBAUTHN_ORIGIN || "http://localhost:3000";
 
   async getRegistrationOptions(userId: string) {
-    const user = await prisma.user.findUnique({
+    const user = await db.user.findUnique({
       where: { id: userId },
       include: { authenticators: true },
     });
@@ -81,7 +82,7 @@ export class WebAuthnService {
 
     const { credential } = verification.registrationInfo;
 
-    await prisma.authenticator.create({
+    await db.authenticator.create({
       data: {
         credentialID: credential.id,
         userId,
@@ -102,7 +103,7 @@ export class WebAuthnService {
       Array<{ id: string; transports?: AuthenticatorTransport[] }> | undefined;
 
     if (identifier) {
-      const user = await prisma.user.findFirst({
+      const user = await db.user.findFirst({
         where: {
           OR: [
             { email: identifier },
@@ -150,7 +151,7 @@ export class WebAuthnService {
       (await redis.get(`webauthn:auth:${challengeKeyOrValue}`)) ||
       challengeKeyOrValue;
 
-    const authenticator = await prisma.authenticator.findUnique({
+    const authenticator = await db.authenticator.findUnique({
       where: { credentialID: assertion.id },
       include: { user: true },
     });
@@ -180,7 +181,7 @@ export class WebAuthnService {
 
     await redis.del(`webauthn:auth:${challengeKeyOrValue}`);
 
-    await prisma.authenticator.update({
+    await db.authenticator.update({
       where: { credentialID: authenticator.credentialID },
       data: { counter: BigInt(verification.authenticationInfo.newCounter) },
     });

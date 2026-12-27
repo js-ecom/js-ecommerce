@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { db as prisma } from '@jsecommerce/database';
+import { prisma } from '@jsecommerce/database';
+const db = prisma as Record<string, any>;
 import * as crypto from 'crypto';
 
 @Injectable()
@@ -13,7 +14,7 @@ export class KybService {
       businessType: string;
     },
   ) {
-    const business = await prisma.businessEntity.create({
+    const business = await db.businessEntity.create({
       data: {
         ownerId: userId,
         ...dto,

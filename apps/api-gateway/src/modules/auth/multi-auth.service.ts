@@ -1,6 +1,7 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { db as prisma } from '@jsecommerce/database';
+import { prisma } from '@jsecommerce/database';
+const db = prisma as Record<string, any>;
 import { verifyMessage } from 'viem';
 import * as crypto from 'crypto';
 import Redis from 'ioredis';
@@ -36,12 +37,12 @@ export class MultiAuthService {
 
     const user =
       channel === 'EMAIL'
-        ? await prisma.user.upsert({
+        ? await db.user.upsert({
             where: { email: target },
             update: {},
             create: { email: target },
           })
-        : await prisma.user.upsert({
+        : await db.user.upsert({
             where: { phone: target },
             update: {},
             create: { phone: target },
@@ -56,7 +57,7 @@ export class MultiAuthService {
     email: string;
     name?: string;
   }) {
-    const existingOAuth = await prisma.oAuthAccount.findUnique({
+    const existingOAuth = await db.oAuthAccount.findUnique({
       where: {
         provider_providerAccountId: {
           provider: profile.provider,
@@ -70,7 +71,7 @@ export class MultiAuthService {
       return this.issueSessionToken(existingOAuth.user);
     }
 
-    const user = await prisma.user.upsert({
+    const user = await db.user.upsert({
       where: { email: profile.email },
       update: { name: profile.name },
       create: {
@@ -103,7 +104,7 @@ export class MultiAuthService {
       throw new UnauthorizedException('Invalid wallet signature');
     }
 
-    const user = await prisma.user.upsert({
+    const user = await db.user.upsert({
       where: { walletAddress: walletAddress.toLowerCase() },
       update: {},
       create: { walletAddress: walletAddress.toLowerCase() },
