@@ -1,7 +1,8 @@
-import { embed } from "ai";
+﻿import { embed } from "ai";
 import { createGeminiProvider } from "./gemini-client.js";
 
-export const GEMINI_EMBEDDING_DIMENSIONS = 768;
+export const GEMINI_EMBEDDING_DIMENSIONS = 1536;
+export const DEFAULT_EMBEDDING_MODEL = "gemini-embedding-001";
 
 export function buildProductEmbeddingText(input: {
   title: string;
@@ -27,7 +28,7 @@ export async function generateEmbeddingVector(text: string): Promise<number[]> {
 
   const google = createGeminiProvider();
   const { embedding } = await embed({
-    model: google.textEmbeddingModel("text-embedding-004"),
+    model: google.textEmbeddingModel(DEFAULT_EMBEDDING_MODEL),
     value: normalized,
   });
 
@@ -35,5 +36,7 @@ export async function generateEmbeddingVector(text: string): Promise<number[]> {
     throw new Error("Received empty embedding vector from Gemini.");
   }
 
-  return embedding;
+  return embedding.length > GEMINI_EMBEDDING_DIMENSIONS
+    ? embedding.slice(0, GEMINI_EMBEDDING_DIMENSIONS)
+    : embedding;
 }
