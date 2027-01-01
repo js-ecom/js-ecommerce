@@ -9,6 +9,7 @@ import { PaymentModule } from './modules/payment/payment.module';
 import { ComplianceModule } from './modules/compliance/compliance.module';
 import { PosModule } from './modules/pos/pos.module';
 import { AiModule } from './modules/ai/ai.module';
+import { AiAdminModule } from './ai-admin/ai-admin.module';
 import { SubscriptionModule } from './modules/subscription/subscription.module';
 
 @Module({
@@ -22,7 +23,8 @@ import { SubscriptionModule } from './modules/subscription/subscription.module';
     PaymentModule,
     ComplianceModule,
     PosModule,     
-    AiModule,           
+    AiModule,
+    AiAdminModule,           
     SubscriptionModule, 
   ],
 })
