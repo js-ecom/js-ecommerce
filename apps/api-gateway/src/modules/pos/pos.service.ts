@@ -65,6 +65,9 @@ export class PosService {
             storeId: dto.storeId,
           },
           data: {
+            stock: {
+              decrement: item.quantity,
+            },
             stockQty: {
               decrement: item.quantity,
             },
