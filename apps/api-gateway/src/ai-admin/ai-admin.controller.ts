@@ -1,9 +1,7 @@
 import { Body, Controller, NotFoundException, Param, Post, UseGuards } from '@nestjs/common';
 import { prisma as _prisma } from '@jsecommerce/database';
 const prisma = _prisma as any;
-import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
-@Injectable()
-class BearerJwtGuard implements CanActivate { canActivate(_ctx: ExecutionContext) { return true; } }
+import { BearerJwtGuard } from '../auth/guards/bearer-jwt.guard';
 
 @Controller('ai/admin')
 @UseGuards(BearerJwtGuard)

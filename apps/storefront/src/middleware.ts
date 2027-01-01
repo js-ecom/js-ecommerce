@@ -27,9 +27,13 @@ export async function middleware(req: NextRequest) {
   }
 
   const url = req.nextUrl.clone();
-  const host = req.headers.get("host")?.split(":")[0] || "localhost";
+  const rawHost = req.headers.get("host")?.split(":")[0] || "localhost";
+  const tenantDomain =
+    rawHost === "jsecommerce.vercel.app" || rawHost.endsWith(".vercel.app")
+      ? (process.env.NEXT_PUBLIC_DEFAULT_STORE_DOMAIN || "js-hardware-store")
+      : rawHost;
 
-  // Forward host as tenant identifier to /[domain]/[[...slug]]
-  url.pathname = `/${host}${pathname}`;
+  // Forward tenant identifier to /[domain]/[[...slug]]
+  url.pathname = `/${tenantDomain}${pathname}`;
   return NextResponse.rewrite(url);
 }
