@@ -18,6 +18,7 @@ RUN pnpm install --no-frozen-lockfile
 
 COPY --from=pruner /app/out/full/ .
 RUN pnpm --filter @jsecommerce/database run db:contract
+RUN pnpm --filter @jsecommerce/ai-engine run build
 RUN pnpm dlx turbo@2.11.14 run build --filter=api-gateway
 
 # Stage 3: Production runner
