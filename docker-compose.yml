@@ -31,6 +31,9 @@ services:
     environment:
       PORT: 4000
       DATABASE_URL: postgresql://${POSTGRES_USER:-js_admin}:${POSTGRES_PASSWORD:-js_secret_password}@postgres:5435/${POSTGRES_DB:-jsecommerce}?schema=public
+      MONGODB_URI: ${MONGODB_URI}
+      MONGO_DB_NAME: ${MONGO_DB_NAME}
+      JWT_SECRET: ${JWT_SECRET}
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY}
       STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET}
       STRIPE_PRO_PRICE_ID: ${STRIPE_PRO_PRICE_ID}
