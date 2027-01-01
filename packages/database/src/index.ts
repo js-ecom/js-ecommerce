@@ -1,4 +1,4 @@
-﻿import { MongoClient, Collection } from 'mongodb';
+import { MongoClient, Collection } from 'mongodb';
 
 let client: MongoClient | null = null;
 const dbName = process.env.MONGO_DB_NAME || 'jsecommerce';
@@ -35,6 +35,34 @@ const productDelegate = {
     const doc = { id: data.id || `prod_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`, ...data, createdAt: new Date(), updatedAt: new Date() };
     await col.insertOne(doc);
     return doc;
+  },
+  async updateMany({ where = {}, data = {} }: any = {}) {
+    const col = await getCollection('products');
+    const setFields: Record<string, any> = { updatedAt: new Date() };
+    const incFields: Record<string, number> = {};
+
+    for (const [key, val] of Object.entries(data)) {
+      if (val && typeof val === 'object' && !Array.isArray(val)) {
+        const op = val as Record<string, any>;
+        if (typeof op.decrement === 'number') {
+          incFields[key] = (incFields[key] ?? 0) - op.decrement;
+          continue;
+        }
+        if (typeof op.increment === 'number') {
+          incFields[key] = (incFields[key] ?? 0) + op.increment;
+          continue;
+        }
+      }
+      setFields[key] = val;
+    }
+
+    const updateDoc: Record<string, any> = { $set: setFields };
+    if (Object.keys(incFields).length > 0) {
+      updateDoc.$inc = incFields;
+    }
+
+    const res = await col.updateMany(where, updateDoc);
+    return { count: res.modifiedCount ?? 0 };
   },
   async update({ where, data }: any) {
     const col = await getCollection('products');
@@ -86,6 +114,34 @@ const orderDelegate = {
     await col.insertOne(doc);
     return doc;
   },
+  async updateMany({ where = {}, data = {} }: any = {}) {
+    const col = await getCollection('orders');
+    const setFields: Record<string, any> = { updatedAt: new Date() };
+    const incFields: Record<string, number> = {};
+
+    for (const [key, val] of Object.entries(data)) {
+      if (val && typeof val === 'object' && !Array.isArray(val)) {
+        const op = val as Record<string, any>;
+        if (typeof op.decrement === 'number') {
+          incFields[key] = (incFields[key] ?? 0) - op.decrement;
+          continue;
+        }
+        if (typeof op.increment === 'number') {
+          incFields[key] = (incFields[key] ?? 0) + op.increment;
+          continue;
+        }
+      }
+      setFields[key] = val;
+    }
+
+    const updateDoc: Record<string, any> = { $set: setFields };
+    if (Object.keys(incFields).length > 0) {
+      updateDoc.$inc = incFields;
+    }
+
+    const res = await col.updateMany(where, updateDoc);
+    return { count: res.modifiedCount ?? 0 };
+  },
   async update({ where, data }: any) {
     const col = await getCollection('orders');
     await col.updateOne(where, { $set: { ...data, updatedAt: new Date() } });
@@ -103,6 +159,34 @@ const customerTicketDelegate = {
     const doc = { id: data.id || `tkt_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`, status: 'OPEN', ...data, createdAt: new Date(), updatedAt: new Date() };
     await col.insertOne(doc);
     return doc;
+  },
+  async updateMany({ where = {}, data = {} }: any = {}) {
+    const col = await getCollection('customer_tickets');
+    const setFields: Record<string, any> = { updatedAt: new Date() };
+    const incFields: Record<string, number> = {};
+
+    for (const [key, val] of Object.entries(data)) {
+      if (val && typeof val === 'object' && !Array.isArray(val)) {
+        const op = val as Record<string, any>;
+        if (typeof op.decrement === 'number') {
+          incFields[key] = (incFields[key] ?? 0) - op.decrement;
+          continue;
+        }
+        if (typeof op.increment === 'number') {
+          incFields[key] = (incFields[key] ?? 0) + op.increment;
+          continue;
+        }
+      }
+      setFields[key] = val;
+    }
+
+    const updateDoc: Record<string, any> = { $set: setFields };
+    if (Object.keys(incFields).length > 0) {
+      updateDoc.$inc = incFields;
+    }
+
+    const res = await col.updateMany(where, updateDoc);
+    return { count: res.modifiedCount ?? 0 };
   },
   async update({ where, data }: any) {
     const col = await getCollection('customer_tickets');
