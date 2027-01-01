@@ -1,36 +1,15 @@
 ﻿import { MongoClient, Collection } from 'mongodb';
 
-declare global {
-  // eslint-disable-next-line no-var
-  var __jsEcommerceMongoClient: MongoClient | undefined;
-  // eslint-disable-next-line no-var
-  var __jsEcommerceMongoPromise: Promise<MongoClient> | undefined;
-}
-
+let client: MongoClient | null = null;
 const dbName = process.env.MONGO_DB_NAME || 'jsecommerce';
 
-function resolveMongoUri(): string {
-  const uri = process.env.MONGODB_URI || process.env.DATABASE_URL;
-  if (uri) return uri;
-  if (process.env.NODE_ENV === 'production') {
-    throw new Error('Missing MONGODB_URI or DATABASE_URL in production environment.');
-  }
-  return 'mongodb://127.0.0.1:27017';
-}
-
 async function getDb() {
-  if (!globalThis.__jsEcommerceMongoClient) {
-    if (!globalThis.__jsEcommerceMongoPromise) {
-      const uri = resolveMongoUri();
-      const client = new MongoClient(uri, { maxPoolSize: 10 });
-      globalThis.__jsEcommerceMongoPromise = client.connect().then((connected) => {
-        globalThis.__jsEcommerceMongoClient = connected;
-        return connected;
-      });
-    }
-    await globalThis.__jsEcommerceMongoPromise;
+  if (!client) {
+    const uri = process.env.MONGODB_URI || process.env.DATABASE_URL || 'mongodb://127.0.0.1:27017';
+    client = new MongoClient(uri);
+    await client.connect();
   }
-  return globalThis.__jsEcommerceMongoClient!.db(dbName);
+  return client.db(dbName);
 }
 
 async function getCollection(name: string): Promise<Collection> {
@@ -148,11 +127,7 @@ export const prisma: any = new Proxy(
           typeof fnOrOps === 'function' ? fnOrOps(prisma) : Promise.all(fnOrOps);
       }
       if (prop === '$connect') return getDb;
-      if (prop === '$disconnect') return async () => {
-        await globalThis.__jsEcommerceMongoClient?.close();
-        globalThis.__jsEcommerceMongoClient = undefined;
-        globalThis.__jsEcommerceMongoPromise = undefined;
-      };
+      if (prop === '$disconnect') return async () => client?.close();
       return delegates[prop];
     },
   },
@@ -164,13 +139,11 @@ export class PrismaClient {
   order = orderDelegate;
   customerTicket = customerTicketDelegate;
   $connect = getDb;
-  $disconnect = async () => {
-    await globalThis.__jsEcommerceMongoClient?.close();
-    globalThis.__jsEcommerceMongoClient = undefined;
-    globalThis.__jsEcommerceMongoPromise = undefined;
-  };
+  $disconnect = async () => client?.close();
   $transaction = async (fnOrOps: any) =>
     typeof fnOrOps === 'function' ? fnOrOps(this) : Promise.all(fnOrOps);
 }
 
 export default prisma;
+
+export { prisma as db };

@@ -11,5 +11,8 @@
     "./base.json": "./base.json",
     "./nextjs.json": "./nextjs.json",
     "./nestjs.json": "./nestjs.json"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
   }
 }

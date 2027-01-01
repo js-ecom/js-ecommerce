@@ -1,18 +1,35 @@
 {
-  "extends": "@jsecommerce/typescript-config/nextjs.json",
-  "compilerOptions": {
-    "baseUrl": ".",
-    "paths": {
-      "@/*": ["./src/*"]
-    }
-  },
-  "include": [
-    "next-env.d.ts",
-    "**/*.ts",
-    "**/*.tsx",
-    ".next/types/**/*.ts"
-  ],
-  "exclude": [
-    "node_modules"
-  ]
+    "extends":  "../../packages/typescript-config/nextjs.json",
+    "compilerOptions":  {
+                            "baseUrl":  ".",
+                            "paths":  {
+                                          "@/*":  [
+                                                      "./src/*"
+                                                  ],
+                                          "@jsecommerce/database":  [
+                                                                        "../../packages/database/src/index.ts"
+                                                                    ],
+                                          "@jsecommerce/ui":  [
+                                                                  "../../packages/ui/src/index.ts"
+                                                              ],
+                                          "@jsecommerce/extension-sdk":  [
+                                                                             "../../packages/extension-sdk/src/index.ts"
+                                                                         ],
+                                          "@jsecommerce/extension-sdk/*":  [
+                                                                               "../../packages/extension-sdk/src/*"
+                                                                           ]
+                                      },
+                            "strict":  true,
+                            "noEmit":  true,
+                            "skipLibCheck":  true
+                        },
+    "include":  [
+                    "next-env.d.ts",
+                    "**/*.ts",
+                    "**/*.tsx",
+                    ".next/types/**/*.ts"
+                ],
+    "exclude":  [
+                    "node_modules"
+                ]
 }
