@@ -17,5 +17,8 @@
                 },
     "scripts":  {
                     "build":  "tsc --rootDir src --outDir dist --module commonjs --moduleResolution node --target ES2022 --declaration --esModuleInterop --skipLibCheck src/index.ts"
-                }
+                },
+    "devDependencies":  {
+                            "@types/node":  "^22.0.0"
+                        }
 }
